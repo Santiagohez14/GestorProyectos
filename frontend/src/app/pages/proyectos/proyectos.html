@@ -1,0 +1,417 @@
+<div class="container">
+  <!-- DETALLE DEL PROYECTO -->
+  <div *ngIf="proyectoSeleccionado">
+    <button class="btn-volver" (click)="regresarAListado()">← Volver al listado</button>
+    
+    <div class="proyecto-detalle">
+      <h2>📋 {{ proyectoSeleccionado.nombre }}</h2>
+      <p><strong>Descripción:</strong> {{ proyectoSeleccionado.descripcion }}</p>
+      <p><strong>📅 Inicio:</strong> {{ proyectoSeleccionado.fecha_inicio }} | <strong>Fin:</strong> {{ proyectoSeleccionado.fecha_fin }}</p>
+      <p><strong>👤 Creado por:</strong> {{ obtenerNombreUsuario(proyectoSeleccionado.creado_por) }}</p>
+    </div>
+
+    <h2>✅ Tareas por Estado</h2>
+    
+    <div *ngIf="estados.length > 0; else sinEstados">
+      <div class="estados-container">
+        <div *ngFor="let estado of estados" 
+             class="estado-column"
+             cdkDropList
+             [id]="'estado-' + estado.id"
+             cdkDropListSortingDisabled
+             (cdkDropListDropped)="onDrop($event)">
+          <h4>{{ estado.nombre }}</h4>
+          
+          <div *ngIf="obtenerTareasPorEstado(proyectoSeleccionado.id, estado.id).length > 0; else sinTareasEstado">
+            <div *ngFor="let tarea of obtenerTareasPorEstado(proyectoSeleccionado.id, estado.id)" 
+                 class="tarea-card">
+              
+              <h5>{{ tarea.titulo }}</h5>
+              <p><strong>Descripción:</strong> {{ tarea.descripcion }}</p>
+              
+              <div class="tarea-meta">
+                <div><strong>👤 Asignado:</strong> {{ obtenerNombreUsuario(tarea.usuario_asignado) }}</div>
+                <div><strong>📅 Vencimiento:</strong> {{ tarea.fecha_vencimiento }}</div>
+              </div>
+
+              <div style="margin-top: 12px; display: flex; gap: 8px;">
+                <button (click)="abrirSelectorEstado(tarea); $event.stopPropagation()" title="Cambiar estado"
+                        style="background: #3498db; color: white; padding: 6px 8px; font-size: 16px; border: none; border-radius: 4px; cursor: pointer; transition: all 0.3s ease;">
+                  ↔️
+                </button>
+                <button (click)="editarTarea(tarea); $event.stopPropagation()" title="Editar tarea"
+                        style="background: #f39c12; color: white; padding: 6px 8px; font-size: 16px; border: none; border-radius: 4px; cursor: pointer; transition: all 0.3s ease;">
+                  ✏️
+                </button>
+                <button (click)="eliminarTarea(tarea.id, tarea.titulo, tarea.proyecto); $event.stopPropagation()" title="Eliminar tarea"
+                        style="background: #e74c3c; color: white; padding: 6px 8px; font-size: 16px; border: none; border-radius: 4px; cursor: pointer; transition: all 0.3s ease;">
+                  🗑️
+                </button>
+              </div>
+            </div>
+          </div>
+          
+          <ng-template #sinTareasEstado>
+            <p class="sin-tareas">📭 No hay tareas en este estado</p>
+          </ng-template>
+        </div>
+      </div>
+    </div>
+
+    <ng-template #sinEstados>
+      <p style="color: red; text-align: center;">❌ No hay estados disponibles</p>
+    </ng-template>
+  </div>
+
+  <!-- LISTADO PRINCIPAL -->
+  <div *ngIf="!proyectoSeleccionado">
+    <h1>📊 Sistema de Gestión de Proyectos</h1>
+
+    <!-- Mostrar errores -->
+    <div *ngIf="error" class="error-message">
+      ❌ {{ error }}
+    </div>
+
+    <!-- Mostrar loading -->
+    <div *ngIf="loading" class="loading-message">
+      ⏳ Cargando proyectos...
+    </div>
+
+    <!-- Botones principales -->
+    <div class="buttons-section">
+      <button (click)="toggleFormularioCrear()" 
+              style="background: linear-gradient(135deg, #27ae60 0%, #229954 100%); color: white;">
+        {{ mostrarFormularioCrear ? '✖ Cerrar' : '➕ Crear Proyecto' }}
+      </button>
+      <button (click)="toggleModuloIntegrantes()" 
+              style="background: linear-gradient(135deg, #16a085 0%, #138d75 100%); color: white;">
+        {{ mostrarModuloIntegrantes ? '✖ Cerrar' : '👥 Agregar Integrante' }}
+      </button>
+      <button (click)="toggleGestionEstados()" 
+              style="background: linear-gradient(135deg, #8e44ad 0%, #6c3483 100%); color: white;">
+        {{ mostrarGestionEstados ? '✖ Cerrar' : '⚙️ Administrar Estados' }}
+      </button>
+    </div>
+
+    <!-- Formulario crear proyecto -->
+    <div *ngIf="mostrarFormularioCrear" class="form-section">
+      <h3>➕ Crear Nuevo Proyecto</h3>
+      
+      <div style="margin-bottom: 15px;">
+        <label>📝 Nombre del Proyecto:</label>
+        <input type="text" [(ngModel)]="nuevoProyecto.nombre" placeholder="Ej: Mi Proyecto Genial">
+      </div>
+
+      <div style="margin-bottom: 15px;">
+        <label>📄 Descripción:</label>
+        <textarea [(ngModel)]="nuevoProyecto.descripcion" placeholder="Describe qué se va a hacer en este proyecto..."></textarea>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
+        <div>
+          <label>📅 Fecha de Inicio:</label>
+          <input type="date" [(ngModel)]="nuevoProyecto.fecha_inicio">
+        </div>
+        <div>
+          <label>📅 Fecha de Fin:</label>
+          <input type="date" [(ngModel)]="nuevoProyecto.fecha_fin">
+        </div>
+      </div>
+
+      <div style="margin-bottom: 15px;">
+        <label>👤 Creado por:</label>
+        <select [(ngModel)]="nuevoProyecto.creado_por">
+          <option [value]="null">Selecciona un usuario</option>
+          <option *ngFor="let usuario of usuarios" [value]="usuario.id">
+            {{ usuario.nombre }}
+          </option>
+        </select>
+      </div>
+
+      <button (click)="crearProyecto()" 
+              style="background: linear-gradient(135deg, #3498db 0%, #2980b9 100%); color: white; width: 100%; margin-top: 10px;">
+        💾 Crear Proyecto
+      </button>
+    </div>
+
+    <!-- Módulo gestión de estados -->
+    <div *ngIf="mostrarGestionEstados" class="form-section">
+      <h3>⚙️ Administrar Estados</h3>
+      
+      <div style="margin-bottom: 20px;">
+        <h4>Crear Nuevo Estado</h4>
+        <div style="display: flex; gap: 10px; margin-bottom: 15px;">
+          <input type="text" [(ngModel)]="nuevoEstadoNombre" placeholder="Nombre del estado..." style="flex: 1;">
+          <button (click)="agregarEstado()" 
+                  style="background: linear-gradient(135deg, #8e44ad 0%, #6c3483 100%); color: white; padding: 12px 24px; min-width: 150px;">
+            ➕ Agregar
+          </button>
+        </div>
+      </div>
+
+      <h4>Estados Actuales</h4>
+      <div style="display: grid; gap: 10px;">
+        <div *ngFor="let estado of estados" 
+             style="background: white; padding: 15px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; border-left: 4px solid #8e44ad;">
+          <strong>{{ estado.nombre }}</strong>
+          <button (click)="eliminarEstado(estado.id, estado.nombre)" 
+                  style="background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%); color: white; padding: 8px 16px; font-size: 12px;">
+            🗑️ Eliminar
+          </button>
+        </div>
+      </div>
+    </div>
+    <div *ngIf="mostrarModuloIntegrantes" class="form-section">
+      <h3>👥 Agregar Nuevo Integrante a la Plataforma</h3>
+      
+      <div style="margin-bottom: 15px;">
+        <label>👤 Nombre:</label>
+        <input type="text" [(ngModel)]="nuevoIntegrante.nombre" placeholder="Ej: Juan Pérez">
+      </div>
+
+      <div style="margin-bottom: 15px;">
+        <label>📧 Email:</label>
+        <input type="email" [(ngModel)]="nuevoIntegrante.email" placeholder="ej: juan@ejemplo.com">
+      </div>
+
+      <div style="margin-bottom: 15px;">
+        <label>🎯 Rol:</label>
+        <select [(ngModel)]="nuevoIntegrante.rol">
+          <option value="miembro">Miembro</option>
+          <option value="líder">Líder</option>
+          <option value="admin">Admin</option>
+        </select>
+      </div>
+
+      <button (click)="agregarIntegrante()" 
+              style="background: linear-gradient(135deg, #16a085 0%, #138d75 100%); color: white; width: 100%; margin-top: 10px;">
+        💾 Agregar Integrante
+      </button>
+    </div>
+
+    <!-- Modal Editar Proyecto -->
+    <div *ngIf="proyectoEnEdicion" class="modal-overlay">
+      <div class="modal-content">
+        <button class="modal-close" (click)="cancelarEdicion()">✖</button>
+        <h3>✏️ Editar Proyecto</h3>
+        
+        <div style="margin-bottom: 15px;">
+          <label>📝 Nombre del Proyecto:</label>
+          <input type="text" [(ngModel)]="proyectoEnEdicion.nombre" placeholder="Nombre del proyecto">
+        </div>
+
+        <div style="margin-bottom: 15px;">
+          <label>📄 Descripción:</label>
+          <textarea [(ngModel)]="proyectoEnEdicion.descripcion" placeholder="Descripción..."></textarea>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
+          <div>
+            <label>📅 Fecha de Inicio:</label>
+            <input type="date" [(ngModel)]="proyectoEnEdicion.fecha_inicio">
+          </div>
+          <div>
+            <label>📅 Fecha de Fin:</label>
+            <input type="date" [(ngModel)]="proyectoEnEdicion.fecha_fin">
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 10px;">
+          <button (click)="guardarProyecto()" 
+                  style="background: linear-gradient(135deg, #27ae60 0%, #229954 100%); color: white; flex: 1;">
+            💾 Guardar
+          </button>
+          <button (click)="cancelarEdicion()" 
+                  style="background: #95a5a6; color: white; flex: 1;">
+            ✖ Cancelar
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Editar Tarea -->
+    <div *ngIf="tareaEnEdicion" class="modal-overlay">
+      <div class="modal-content">
+        <button class="modal-close" (click)="cancelarEdicion()">✖</button>
+        <h3>✏️ Editar Tarea</h3>
+        
+        <div style="margin-bottom: 15px;">
+          <label>📝 Título:</label>
+          <input type="text" [(ngModel)]="tareaEnEdicion.titulo" placeholder="Título de la tarea">
+        </div>
+
+        <div style="margin-bottom: 15px;">
+          <label>📄 Descripción:</label>
+          <textarea [(ngModel)]="tareaEnEdicion.descripcion" placeholder="Descripción de la tarea..."></textarea>
+        </div>
+
+        <div style="margin-bottom: 15px;">
+          <label>📅 Fecha de Vencimiento:</label>
+          <input type="date" [(ngModel)]="tareaEnEdicion.fecha_vencimiento">
+        </div>
+
+        <div style="margin-bottom: 15px;">
+          <label>👤 Asignado a:</label>
+          <select [(ngModel)]="tareaEnEdicion.usuario_asignado">
+            <option [value]="null">Sin asignar</option>
+            <option *ngFor="let usuario of usuarios" [value]="usuario.id">
+              {{ usuario.nombre }}
+            </option>
+          </select>
+        </div>
+
+        <div style="margin-bottom: 15px;">
+          <label>✅ Estado:</label>
+          <select [(ngModel)]="tareaEnEdicion.estado">
+            <option *ngFor="let estado of estados" [value]="estado.id">
+              {{ estado.nombre }}
+            </option>
+          </select>
+        </div>
+
+        <div style="display: flex; gap: 10px;">
+          <button (click)="guardarTarea()" 
+                  style="background: linear-gradient(135deg, #27ae60 0%, #229954 100%); color: white; flex: 1;">
+            💾 Guardar
+          </button>
+          <button (click)="cancelarEdicion()" 
+                  style="background: #95a5a6; color: white; flex: 1;">
+            ✖ Cancelar
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Editar Usuario -->
+    <div *ngIf="usuarioEnEdicion" class="modal-overlay">
+      <div class="modal-content">
+        <button class="modal-close" (click)="cancelarEdicion()">✖</button>
+        <h3>✏️ Editar Usuario</h3>
+        
+        <div style="margin-bottom: 15px;">
+          <label>👤 Nombre:</label>
+          <input type="text" [(ngModel)]="usuarioEnEdicion.nombre" placeholder="Nombre completo">
+        </div>
+
+        <div style="margin-bottom: 15px;">
+          <label>📧 Email:</label>
+          <input type="email" [(ngModel)]="usuarioEnEdicion.email" placeholder="correo@ejemplo.com">
+        </div>
+
+        <div style="margin-bottom: 15px;">
+          <label>🎯 Rol:</label>
+          <select [(ngModel)]="usuarioEnEdicion.rol">
+            <option value="miembro">Miembro</option>
+            <option value="líder">Líder</option>
+            <option value="admin">Admin</option>
+          </select>
+        </div>
+
+        <div style="display: flex; gap: 10px;">
+          <button (click)="guardarUsuario()" 
+                  style="background: linear-gradient(135deg, #27ae60 0%, #229954 100%); color: white; flex: 1;">
+            💾 Guardar
+          </button>
+          <button (click)="cancelarEdicion()" 
+                  style="background: #95a5a6; color: white; flex: 1;">
+            ✖ Cancelar
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Cambiar Estado de Tarea -->
+    <div *ngIf="tareaParaCambiarEstado" class="modal-overlay">
+      <div class="modal-content">
+        <button class="modal-close" (click)="cancelarCambioEstado()">✖</button>
+        <h3>↔️ Cambiar Estado de Tarea</h3>
+        
+        <p style="margin-bottom: 20px; color: #7f8c8d;">
+          <strong>{{ tareaParaCambiarEstado.titulo }}</strong>
+        </p>
+
+        <div style="margin-bottom: 20px;">
+          <label>✅ Nuevo Estado:</label>
+          <select [(ngModel)]="nuevoEstadoSeleccionado" style="width: 100%; padding: 12px; border: 2px solid #ecf0f1; border-radius: 6px; font-size: 0.95rem;">
+            <option [value]="null">Selecciona un estado...</option>
+            <option *ngFor="let estado of estados" [value]="estado.id">
+              {{ estado.nombre }}
+            </option>
+          </select>
+        </div>
+
+        <div style="display: flex; gap: 10px;">
+          <button (click)="confirmarCambioEstado()" 
+                  style="background: linear-gradient(135deg, #27ae60 0%, #229954 100%); color: white; flex: 1; padding: 12px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600;">
+            ✔️ Cambiar
+          </button>
+          <button (click)="cancelarCambioEstado()" 
+                  style="background: #95a5a6; color: white; flex: 1; padding: 12px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600;">
+            ✖ Cancelar
+          </button>
+        </div>
+      </div>
+    </div>
+    
+    <div *ngIf="!loading && proyectos.length > 0" style="margin-top: 50px;">
+      <h2>📁 Proyectos Existentes</h2>
+      
+      <div class="cards-grid">
+        <div *ngFor="let proyecto of proyectos" 
+             class="proyecto-card"
+             (click)="verDetalleProyecto(proyecto)">
+          
+          <h3>{{ proyecto.nombre }}</h3>
+          <p>{{ proyecto.descripcion }}</p>
+          
+          <div style="margin: 15px 0;">
+            <span class="info-badge">📅 Inicio: {{ proyecto.fecha_inicio }}</span>
+            <span class="info-badge">📅 Fin: {{ proyecto.fecha_fin }}</span>
+          </div>
+
+          <p><strong>👤 Creado por:</strong> {{ obtenerNombreUsuario(proyecto.creado_por) }}</p>
+          <p><strong>✅ Tareas:</strong> {{ (obtenerTareasDelProyecto(proyecto.id)).length }}</p>
+          
+          <div style="margin-top: 15px; display: flex; gap: 8px;">
+            <small style="flex: 1; cursor: pointer; color: #3498db;">👁️ Haz clic para ver detalles</small>
+            <button (click)="editarProyecto(proyecto); $event.stopPropagation()" title="Editar proyecto"
+                    style="background: #f39c12; color: white; padding: 6px 8px; font-size: 16px; border: none; border-radius: 4px; cursor: pointer; transition: all 0.3s ease;">
+              ✏️
+            </button>
+            <button (click)="eliminarProyecto(proyecto.id, proyecto.nombre); $event.stopPropagation()" title="Eliminar proyecto"
+                    style="background: #e74c3c; color: white; padding: 6px 8px; font-size: 16px; border: none; border-radius: 4px; cursor: pointer; transition: all 0.3s ease;">
+              🗑️
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div *ngIf="!loading && proyectos.length === 0" style="text-align: center; padding: 60px 20px; background: white; border-radius: 12px; margin-top: 40px; box-shadow: 0 4px 15px rgba(0,0,0,0.1);">
+      <p style="color: #7f8c8d; font-size: 1.1rem;">📭 No hay proyectos aún. ¡Crea uno para empezar!</p>
+    </div>
+
+    <!-- Integrantes existentes en tarjetas -->
+    <div *ngIf="usuarios.length > 0" class="integrantes-section">
+      <h3>👥 Integrantes de la Plataforma ({{ usuarios.length }})</h3>
+      
+      <div class="integrantes-grid">
+        <div *ngFor="let usuario of usuarios" class="usuario-card">
+          <strong>{{ usuario.nombre }}</strong>
+          <p>{{ usuario.email }}</p>
+          <span class="info-badge" style="background: rgba(255,255,255,0.3); color: white;">{{ usuario.rol }}</span>
+          <div style="display: flex; gap: 8px; margin-top: 10px; justify-content: center;">
+            <button (click)="editarUsuario(usuario)" title="Editar usuario"
+                    style="background: #f39c12; color: white; border: none; padding: 6px 8px; border-radius: 4px; font-size: 16px; cursor: pointer; transition: all 0.3s ease;">
+              ✏️
+            </button>
+            <button (click)="eliminarUsuario(usuario.id, usuario.nombre)" title="Eliminar usuario"
+                    style="background: #e74c3c; color: white; border: none; padding: 6px 8px; border-radius: 4px; font-size: 16px; cursor: pointer; transition: all 0.3s ease;">
+              🗑️
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
